@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One VM's settings, from its card's menu: its memory, whether its Vulkan
 /// uses the GPU, and on iPhone Duo how its screen sits.
@@ -10,6 +11,7 @@ struct MachineSettingsSheet: View {
     let machine: Machine
 
     @Environment(MachineStore.self) private var store
+    @Environment(MachineRunner.self) private var runner
     @Environment(\.dismiss) private var dismiss
     @Environment(\.hasHinge) private var hasHinge
 
@@ -38,6 +40,9 @@ struct MachineSettingsSheet: View {
                 } footer: {
                     Text(venusFooter)
                 }
+
+                FolderSettings(machineID: machine.id,
+                               running: runner.isRunning && runner.machineID == machine.id)
 
                 if hasHinge {
                     Section {
@@ -121,5 +126,60 @@ struct MachineSettingsSheet: View {
 
     private var current: Machine {
         store.machines.first { $0.id == machine.id } ?? machine
+    }
+}
+
+private struct FolderSettings: View {
+    let machineID: UUID
+    let running: Bool
+    @AppStorage private var saved: Data?
+    @State private var choosing = false
+    @State private var showError = false
+
+    init(machineID: UUID, running: Bool) {
+        self.machineID = machineID
+        self.running = running
+        _saved = AppStorage(SharedFolder.key(for: machineID))
+    }
+
+    var body: some View {
+        Section {
+            if let saved {
+                let name = (try? PropertyListDecoder().decode(SharedFolder.self, from: saved))?.name
+                LabeledContent("Folder", value: name ?? "Choose the folder again")
+            }
+            Button(saved == nil ? "Choose Folder…" : "Change Folder…") { choosing = true }
+                .disabled(running)
+            if saved != nil {
+                Button("Stop Sharing", role: .destructive) { SharedFolder.remove(for: machineID) }
+                    .disabled(running)
+            }
+        } header: {
+            Text("Shared Folder")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Linux can read and write the selected folder at \(GuestFolderMount.mountPoint).")
+                if running {
+                    Text("Shut down the VM to change the folder.")
+                } else {
+                    Text("On Debian, install davfs2 once before starting with a shared folder:")
+                    Text("sudo apt install davfs2").font(.footnote.monospaced()).textSelection(.enabled)
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+            do {
+                try SharedFolder.select(result.get(), for: machineID)
+            } catch let error as NSError {
+                if error.domain != NSCocoaErrorDomain || error.code != NSUserCancelledError {
+                    showError = true
+                }
+            }
+        }
+        .alert("Couldn’t share this folder", isPresented: $showError) {
+            Button("OK") {}
+        } message: {
+            Text("Check that the folder is available in Files, then choose it again.")
+        }
     }
 }

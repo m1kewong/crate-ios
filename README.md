@@ -66,9 +66,18 @@ Linux images of your own, and other operating systems.
   iPhone or iPad as its trackpad (GNOME may need its resolution set by hand; see
   [Known issues](#known-issues))
 - iPhone Duo layouts that follow the fold
+- A folder from Files mounted read-write at `/mnt/ios` in Linux
 - The VM's serial console, a tab away from its desktop
 - JIT from crate's built-in StikJIT, or from StikDebug
 - Logs to share for bug reports, kept across a crash, with memory tracking
+
+### Mount a Files folder in Debian
+
+1. In Debian 13, run `sudo apt install davfs2` once, then shut down Debian.
+2. Open the VM's **Settings → Shared Folder → Choose Folder** and select a directory in Files.
+3. Start the same VM and open `/mnt/ios`. The first access mounts the directory. To check the mount, run `ls /mnt/ios && findmnt -T /mnt/ios`.
+
+Changes made in Files and Linux use the same folder. In Debian the share belongs to the catalog image's first user (UID 1000). Crate uses the guest network and a loopback-only WebDAV server. The guest needs systemd 254 or later, FUSE and the davfs2 mount helper. Shut down Linux before changing or removing the folder in VM Settings. **Stop Sharing** keeps the original files.
 
 ## Install
 
@@ -215,6 +224,10 @@ points) resizes its desktop as rotating or folding the iPhone would. Launched wi
 own GL messages; with `CRATE_LOG=debug`, its debug lines.
 
 ## Build
+
+Install Go 1.26 or later and XcodeGen with Icon Composer support (2.49.0 works).
+The app build compiles the folder server for the selected Apple platform. Set
+`GO` to the Go executable if Xcode cannot find it.
 
 The libraries go into `Frameworks/`, which isn't committed. Fetch them, each
 pinned to a release and checked against its SHA-256:
