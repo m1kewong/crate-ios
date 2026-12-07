@@ -42,6 +42,7 @@ struct MachineSettingsSheet: View {
                 }
 
                 FolderSettings(machineID: machine.id,
+                               isDebian: machine.distributionID == Distribution.debian.id,
                                running: runner.isRunning && runner.machineID == machine.id)
 
                 if hasHinge {
@@ -131,25 +132,38 @@ struct MachineSettingsSheet: View {
 
 private struct FolderSettings: View {
     let machineID: UUID
+    let isDebian: Bool
     let running: Bool
     @AppStorage private var saved: Data?
     @State private var choosing = false
     @State private var showError = false
+    @State private var setupCopied = false
 
-    init(machineID: UUID, running: Bool) {
+    init(machineID: UUID, isDebian: Bool, running: Bool) {
         self.machineID = machineID
+        self.isDebian = isDebian
         self.running = running
         _saved = AppStorage(SharedFolder.key(for: machineID))
     }
 
+    private var selectedFolder: SharedFolder? {
+        saved.flatMap { try? PropertyListDecoder().decode(SharedFolder.self, from: $0) }
+    }
+
     var body: some View {
         Section {
-            if let saved {
-                let name = (try? PropertyListDecoder().decode(SharedFolder.self, from: saved))?.name
-                LabeledContent("Folder", value: name ?? "Choose the folder again")
+            if saved != nil {
+                LabeledContent("Folder", value: selectedFolder?.name ?? "Choose the folder again")
             }
             Button(saved == nil ? "Choose Folder…" : "Change Folder…") { choosing = true }
                 .disabled(running)
+            if isDebian, let command = GuestFolderSetup.command {
+                Button("Copy Setup Command", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = command
+                    setupCopied = true
+                }
+                .disabled(selectedFolder == nil)
+            }
             if saved != nil {
                 Button("Stop Sharing", role: .destructive) { SharedFolder.remove(for: machineID) }
                     .disabled(running)
@@ -161,9 +175,9 @@ private struct FolderSettings: View {
                 Text("Linux can read and write the selected folder at \(GuestFolderMount.mountPoint).")
                 if running {
                     Text("Shut down the VM to change the folder.")
-                } else {
-                    Text("On Debian, install davfs2 once before starting with a shared folder:")
-                    Text("sudo apt install davfs2").font(.footnote.monospaced()).textSelection(.enabled)
+                }
+                if isDebian, selectedFolder != nil {
+                    Text("For an existing Debian VM, copy the setup command and run it in Crate’s Terminal to install davfs2 and check the mount.")
                 }
             }
         }
@@ -180,6 +194,11 @@ private struct FolderSettings: View {
             Button("OK") {}
         } message: {
             Text("Check that the folder is available in Files, then choose it again.")
+        }
+        .alert("Setup Command Copied", isPresented: $setupCopied) {
+            Button("OK") {}
+        } message: {
+            Text("Start Debian, then open Terminal from the VM menu and sign in. Touch and hold the terminal, choose Paste, and press Return.")
         }
     }
 }

@@ -73,9 +73,9 @@ Linux images of your own, and other operating systems.
 
 ### Mount a Files folder in Debian
 
-1. In Debian 13, run `sudo apt install davfs2` once, then shut down Debian.
-2. Open the VM's **Settings → Shared Folder → Choose Folder** and select a directory in Files.
-3. Start the same VM and open `/mnt/ios`. The first access mounts the directory. To check the mount, run `ls /mnt/ios && findmnt -T /mnt/ios`.
+1. With the VM stopped, open **VM Settings → Shared Folder → Choose Folder** and select a directory in Files.
+2. For an existing Debian VM, tap **Copy Setup Command**. Start Debian, open **Terminal** in the VM menu, and sign in. Touch and hold the terminal, choose **Paste**, then press Return. The command uses one `sudo` invocation if it needs to install davfs2. It checks that `/mnt/ios` is mounted and verifies read/write access as your Linux user.
+3. Open `/mnt/ios` in Linux. The first access mounts the directory. New Debian VMs install davfs2 on first boot if they can reach Debian's package repositories. Use the setup command if that install failed or you want to check the share.
 
 Changes made in Files and Linux use the same folder. In Debian the share belongs to the catalog image's first user (UID 1000). Crate uses the guest network and a loopback-only WebDAV server. The guest needs systemd 254 or later, FUSE and the davfs2 mount helper. Shut down Linux before changing or removing the folder in VM Settings. **Stop Sharing** keeps the original files.
 
